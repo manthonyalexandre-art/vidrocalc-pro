@@ -1,0 +1,1387 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VidroCalc Pro — Preview Interativa</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    .tabular { font-variant-numeric: tabular-nums; }
+
+    /* Phone Shell */
+    .phone-frame {
+      width: 360px;
+      max-width: 100%;
+      height: 750px;
+      border-radius: 48px;
+      padding: 11px;
+      background: linear-gradient(145deg, #2a2f38, #111419 45%, #232830);
+      box-shadow:
+        0 30px 70px rgba(0,0,0,0.45),
+        inset 0 0 0 1.5px rgba(255,255,255,0.16),
+        inset 0 0 0 4px #090b0f;
+      position: relative;
+      flex-shrink: 0;
+    }
+    .phone-screen {
+      width: 100%;
+      height: 100%;
+      border-radius: 38px;
+      overflow: hidden;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      user-select: none;
+    }
+    .dynamic-island {
+      width: 96px;
+      height: 24px;
+      background: #050608;
+      border-radius: 999px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      padding-right: 8px;
+    }
+    .island-cam {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #2c4a6e, #0a0f1a 70%);
+    }
+
+    /* Animated glass orbs */
+    @keyframes float1 {
+      0%, 100% { transform: translate(0, 0) scale(1); }
+      50% { transform: translate(28px, -18px) scale(1.08); }
+    }
+    @keyframes float2 {
+      0%, 100% { transform: translate(0, 0) scale(1); }
+      50% { transform: translate(-24px, 26px) scale(0.94); }
+    }
+    @keyframes float3 {
+      0%, 100% { transform: translate(0, 0) scale(1); }
+      50% { transform: translate(20px, 16px) scale(1.05); }
+    }
+    .orb {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(42px);
+      pointer-events: none;
+      transition: background 0.5s ease, opacity 0.35s ease;
+    }
+    .orb-anim .orb-1 { animation: float1 11s ease-in-out infinite; }
+    .orb-anim .orb-2 { animation: float2 14s ease-in-out infinite; }
+    .orb-anim .orb-3 { animation: float3 13s ease-in-out infinite; }
+
+    /* Calc Buttons */
+    .calc-btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: transform 0.09s cubic-bezier(0.2,0.8,0.2,1), filter 0.12s ease, background 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+      font-weight: 400;
+      position: relative;
+      overflow: hidden;
+      outline: none;
+    }
+    .calc-btn:active, .calc-btn.pressed {
+      transform: scale(0.92);
+      filter: brightness(1.18);
+    }
+    .calc-btn.zero-btn {
+      justify-content: flex-start;
+      padding-left: 28px;
+    }
+    .glass-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 7px 11px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: transform 0.12s ease, opacity 0.15s ease, background 0.2s ease;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .glass-pill:active { transform: scale(0.94); }
+
+    /* Slide-up Sheet */
+    .app-sheet {
+      position: absolute;
+      inset: auto 0 0 0;
+      max-height: 86%;
+      border-top-left-radius: 28px;
+      border-top-right-radius: 28px;
+      transform: translateY(105%);
+      transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+      display: flex;
+      flex-direction: column;
+      z-index: 40;
+      overflow: hidden;
+    }
+    .app-sheet.open { transform: translateY(0); }
+    .sheet-backdrop {
+      position: absolute;
+      inset: 0;
+      background: rgba(0,0,0,0.38);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+      z-index: 35;
+    }
+    .sheet-backdrop.open { opacity: 1; pointer-events: auto; }
+
+    /* Custom Scrollbars */
+    .thin-scroll::-webkit-scrollbar { width: 4px; height: 4px; }
+    .thin-scroll::-webkit-scrollbar-track { background: transparent; }
+    .thin-scroll::-webkit-scrollbar-thumb { background: rgba(148,163,184,0.35); border-radius: 999px; }
+
+    /* Custom Range */
+    input[type="range"].vc-range {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 5px;
+      border-radius: 999px;
+      outline: none;
+      background: rgba(148,163,184,0.3);
+    }
+    input[type="range"].vc-range::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: var(--vc-accent, #FF9F0A);
+      border: 2px solid #fff;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.35);
+      cursor: pointer;
+    }
+    @media (max-width: 420px) {
+      .phone-frame { height: 700px; border-radius: 40px; padding: 9px; }
+      .phone-screen { border-radius: 32px; }
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] min-h-screen antialiased m-0 p-4 sm:p-6">
+  <div class="max-w-6xl mx-auto">
+    <!-- Top Header -->
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-6 pb-4 border-b border-[var(--border)]">
+      <div>
+        <div class="flex items-center gap-2.5">
+          <h1 class="text-xl sm:text-2xl font-bold tracking-tight">VidroCalc Pro</h1>
+          <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[var(--primary)] text-[var(--primary-foreground)]">Android APK + Preview</span>
+        </div>
+        <p class="text-xs sm:text-sm text-[var(--muted-foreground)] mt-0.5">
+          Calculadora estilo iPhone com efeito vidro líquido, 8 temas, científica, histórico e conversor integrado.
+        </p>
+      </div>
+      <div class="flex items-center gap-2 text-xs text-[var(--muted-foreground)]">
+        <span class="px-2.5 py-1 rounded-lg bg-[var(--card)] border border-[var(--border)]">Teclado físico ativo</span>
+        <span class="px-2.5 py-1 rounded-lg bg-[var(--card)] border border-[var(--border)]">Arraste ou clique no visor para copiar</span>
+      </div>
+    </div>
+
+    <!-- Main Layout -->
+    <div class="flex flex-col lg:flex-row items-center lg:items-start justify-center gap-7">
+      <!-- Live Phone Preview -->
+      <div class="phone-frame">
+        <div id="phoneScreen" class="phone-screen">
+          <!-- Ambient Glass Background -->
+          <div id="orbContainer" class="absolute inset-0 overflow-hidden pointer-events-none orb-anim">
+            <div id="orb1" class="orb orb-1" style="width:240px;height:240px;top:-40px;left:-60px;"></div>
+            <div id="orb2" class="orb orb-2" style="width:220px;height:220px;top:180px;right:-70px;"></div>
+            <div id="orb3" class="orb orb-3" style="width:260px;height:260px;bottom:40px;left:-40px;"></div>
+            <div id="orb4" class="orb orb-1" style="width:170px;height:170px;bottom:10px;right:-30px;"></div>
+          </div>
+
+          <!-- Status Bar -->
+          <div class="relative z-10 px-6 pt-3 pb-1 flex items-center justify-between text-xs font-semibold" id="statusBar">
+            <span id="statusTime" class="tabular">12:48</span>
+            <div class="dynamic-island"><div class="island-cam"></div></div>
+            <div class="flex items-center gap-1.5">
+              <svg width="14" height="10" viewBox="0 0 14 10" fill="currentColor"><rect x="0" y="6" width="2.2" height="4" rx="0.6"/><rect x="3.5" y="4" width="2.2" height="6" rx="0.6"/><rect x="7" y="2" width="2.2" height="8" rx="0.6"/><rect x="10.5" y="0" width="2.2" height="10" rx="0.6"/></svg>
+              <svg width="19" height="10" viewBox="0 0 22 11" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="1" y="1.5" width="17" height="8" rx="2"/><rect x="3" y="3.5" width="11.5" height="4" rx="0.8" fill="currentColor" stroke="none"/><path d="M20 4v3" stroke-linecap="round" stroke-width="1.8"/></svg>
+            </div>
+          </div>
+
+          <!-- Top App Controls -->
+          <div class="relative z-10 px-4 pt-2 pb-1 flex items-center gap-2">
+            <button id="btnHistory" class="glass-pill" title="Histórico">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>
+              <span id="histDot" class="w-1.5 h-1.5 rounded-full"></span>
+            </button>
+            <button id="btnConverter" class="glass-pill" title="Conversor e Gorjeta">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m16 3 4 4-4 4"/><path d="M20 7H4"/><path d="m8 21-4-4 4-4"/><path d="M4 17h16"/></svg>
+            </button>
+            <button id="btnSciToggle" class="glass-pill" style="font-style:italic;font-family:Georgia,serif;font-size:13px;" title="Modo Científico">fx</button>
+            <div class="flex-1"></div>
+            <button id="memBadge" class="glass-pill hidden" title="Chamar memória (M)">M</button>
+            <button id="btnThemes" class="glass-pill" title="Estúdio de Temas">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>
+              <span id="themePillLabel">Vidro</span>
+            </button>
+          </div>
+
+          <!-- Toast -->
+          <div id="toast" class="absolute top-24 left-1/2 -translate-x-1/2 z-50 px-3.5 py-1.5 rounded-full text-xs font-semibold opacity-0 pointer-events-none transition-opacity duration-200 whitespace-nowrap shadow-lg"></div>
+
+          <!-- Display Area -->
+          <div id="displayArea" class="relative z-10 flex-1 px-5 pb-2 flex flex-col justify-end items-end cursor-pointer" title="Clique para copiar o resultado">
+            <div id="angleBadge" class="w-full text-left text-[11px] font-bold tracking-widest mb-1 hidden">DEG</div>
+            <div id="exprHistoryLine" class="w-full text-right text-lg truncate min-h-[26px] tabular opacity-70"></div>
+            <div id="mainDisplay" class="w-full text-right font-light tracking-tight leading-none tabular overflow-hidden whitespace-nowrap" style="font-size:66px;">0</div>
+            <div id="livePreview" class="w-full text-right text-lg tabular min-h-[26px] mt-1 font-medium"></div>
+          </div>
+
+          <!-- Scientific Panel -->
+          <div id="sciPanel" class="relative z-10 px-3.5 pb-2 hidden">
+            <div id="sciGrid" class="grid grid-cols-6 gap-1.5"></div>
+          </div>
+
+          <!-- Standard Keypad -->
+          <div class="relative z-10 px-3.5 pb-4">
+            <div id="stdGrid" class="grid grid-cols-4 gap-2.5"></div>
+          </div>
+
+          <!-- Home Bar -->
+          <div class="relative z-10 pb-2.5 flex justify-center">
+            <div id="homeIndicator" class="w-28 h-1 rounded-full opacity-40"></div>
+          </div>
+
+          <!-- Sheet Backdrop -->
+          <div id="sheetBackdrop" class="sheet-backdrop"></div>
+
+          <!-- History Sheet -->
+          <div id="historySheet" class="app-sheet">
+            <div class="pt-2.5 pb-1 flex justify-center"><div class="w-10 h-1 rounded-full bg-slate-400/40"></div></div>
+            <div class="px-4 py-2 flex items-center justify-between">
+              <div>
+                <div class="text-lg font-bold">Histórico</div>
+                <div id="histCountText" class="text-[11px] opacity-65">0 cálculos</div>
+              </div>
+              <div class="flex items-center gap-1">
+                <button id="btnClearHist" class="text-xs px-2.5 py-1 rounded-lg opacity-75 hover:opacity-100 cursor-pointer">Limpar</button>
+                <button data-close-sheet class="w-8 h-8 rounded-full flex items-center justify-center opacity-80 hover:opacity-100 cursor-pointer text-lg">×</button>
+              </div>
+            </div>
+            <div class="px-4 pb-2 flex gap-2">
+              <input id="histSearch" type="text" placeholder="Buscar cálculo..." class="flex-1 text-xs px-3 py-2 rounded-xl outline-none border bg-white/10 border-white/15" />
+              <button id="btnFavFilter" class="text-xs px-3 py-2 rounded-xl border border-white/15 font-semibold cursor-pointer">★ Fav.</button>
+            </div>
+            <div id="histList" class="flex-1 overflow-y-auto px-4 pb-5 space-y-2 thin-scroll"></div>
+          </div>
+
+          <!-- Converter & Tip Sheet -->
+          <div id="converterSheet" class="app-sheet">
+            <div class="pt-2.5 pb-1 flex justify-center"><div class="w-10 h-1 rounded-full bg-slate-400/40"></div></div>
+            <div class="px-4 py-2 flex items-center justify-between">
+              <div class="text-lg font-bold">Ferramentas</div>
+              <button data-close-sheet class="w-8 h-8 rounded-full flex items-center justify-center opacity-80 hover:opacity-100 cursor-pointer text-lg">×</button>
+            </div>
+            <div class="px-4 pb-3">
+              <div class="grid grid-cols-2 p-1 rounded-xl bg-white/10 text-xs font-semibold">
+                <button id="tabConv" class="py-2 rounded-lg cursor-pointer transition">Conversor</button>
+                <button id="tabTip" class="py-2 rounded-lg cursor-pointer transition">Desconto & Gorjeta</button>
+              </div>
+            </div>
+            <div id="convBody" class="flex-1 overflow-y-auto px-4 pb-5 space-y-3 thin-scroll">
+              <div id="catPills" class="flex gap-1.5 overflow-x-auto pb-1 thin-scroll"></div>
+              <div class="p-3 rounded-2xl border border-white/15 bg-white/5 space-y-1.5">
+                <div class="flex items-center justify-between">
+                  <span class="text-[11px] font-bold tracking-wider opacity-60">DE</span>
+                  <select id="fromUnit" class="text-xs font-semibold bg-transparent outline-none cursor-pointer"></select>
+                </div>
+                <input id="convInput" type="number" value="100" class="w-full text-2xl font-semibold bg-transparent outline-none tabular" />
+              </div>
+              <div class="flex justify-center -my-1">
+                <button id="btnSwapUnits" class="w-9 h-9 rounded-full text-white flex items-center justify-center shadow-lg cursor-pointer">⇅</button>
+              </div>
+              <div class="p-3 rounded-2xl border bg-white/5 space-y-1.5" id="convOutCard">
+                <div class="flex items-center justify-between">
+                  <span class="text-[11px] font-bold tracking-wider opacity-60">PARA</span>
+                  <select id="toUnit" class="text-xs font-semibold bg-transparent outline-none cursor-pointer"></select>
+                </div>
+                <div id="convOutput" class="text-2xl font-bold tabular truncate">585</div>
+              </div>
+              <div id="convNote" class="text-[11px] opacity-60"></div>
+              <button id="btnUseConv" class="w-full py-2.5 rounded-xl text-white text-xs font-bold cursor-pointer">Usar resultado na calculadora</button>
+            </div>
+            <div id="tipBody" class="flex-1 overflow-y-auto px-4 pb-5 space-y-3 thin-scroll hidden">
+              <div class="p-3 rounded-2xl border border-white/15 bg-white/5">
+                <div class="text-[11px] font-bold tracking-wider opacity-60 mb-1">VALOR ORIGINAL (R$)</div>
+                <input id="billInput" type="number" value="200" class="w-full text-2xl font-semibold bg-transparent outline-none tabular" />
+              </div>
+              <div class="p-3 rounded-2xl border border-white/15 bg-white/5 space-y-1.5">
+                <div class="flex justify-between text-xs"><span>Desconto</span><strong id="discLabel">10%</strong></div>
+                <input id="discRange" type="range" min="0" max="80" step="5" value="10" class="vc-range" />
+              </div>
+              <div class="p-3 rounded-2xl border border-white/15 bg-white/5 space-y-1.5">
+                <div class="flex justify-between text-xs"><span>Gorjeta / Serviço</span><strong id="tipLabel">10%</strong></div>
+                <input id="tipRange" type="range" min="0" max="30" step="1" value="10" class="vc-range" />
+              </div>
+              <div class="p-3 rounded-2xl border border-white/15 bg-white/5 flex items-center justify-between text-xs font-semibold">
+                <span>Dividir por pessoas</span>
+                <div class="flex items-center gap-3">
+                  <button id="btnPeopleMinus" class="w-7 h-7 rounded-full bg-white/15 cursor-pointer text-base">−</button>
+                  <span id="peopleCount" class="text-base tabular">2</span>
+                  <button id="btnPeoplePlus" class="w-7 h-7 rounded-full bg-white/15 cursor-pointer text-base">+</button>
+                </div>
+              </div>
+              <div class="p-3.5 rounded-2xl border space-y-1.5 text-xs" id="tipSummaryBox">
+                <div class="flex justify-between opacity-75"><span>Desconto</span><span id="sumDisc" class="tabular">− R$ 20,00</span></div>
+                <div class="flex justify-between opacity-75"><span>Gorjeta</span><span id="sumTip" class="tabular">+ R$ 18,00</span></div>
+                <div class="border-t border-white/15 pt-1.5 flex justify-between font-bold text-sm"><span>Total</span><span id="sumTotal" class="tabular">R$ 198,00</span></div>
+                <div class="flex justify-between font-bold text-sm"><span>Por pessoa</span><span id="sumPerson" class="tabular">R$ 99,00</span></div>
+              </div>
+              <button id="btnUseTip" class="w-full py-2.5 rounded-xl text-white text-xs font-bold cursor-pointer">Enviar para calculadora</button>
+            </div>
+          </div>
+
+          <!-- Inside-phone Theme Studio Sheet -->
+          <div id="themeSheet" class="app-sheet">
+            <div class="pt-2.5 pb-1 flex justify-center"><div class="w-10 h-1 rounded-full bg-slate-400/40"></div></div>
+            <div class="px-4 py-2 flex items-center justify-between">
+              <div>
+                <div class="text-lg font-bold">Estúdio de Temas</div>
+                <div class="text-[11px] opacity-65">Personalize vidro, cor e formato</div>
+              </div>
+              <button data-close-sheet class="w-8 h-8 rounded-full flex items-center justify-center opacity-80 hover:opacity-100 cursor-pointer text-lg">×</button>
+            </div>
+            <div id="phoneThemeGrid" class="flex-1 overflow-y-auto px-4 pb-6 grid grid-cols-2 gap-2.5 content-start thin-scroll"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Customizer Studio Panel -->
+      <div class="w-full lg:w-[410px] space-y-4">
+        <div class="p-4 sm:p-5 rounded-2xl bg-[var(--card)] border border-[var(--border)] space-y-4">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-bold tracking-wide uppercase text-[var(--muted-foreground)]">Temas Recomendados</h2>
+            <span class="text-xs text-[var(--muted-foreground)]">8 opções</span>
+          </div>
+          <div id="sideThemeGrid" class="grid grid-cols-2 gap-2.5"></div>
+        </div>
+
+        <div class="p-4 sm:p-5 rounded-2xl bg-[var(--card)] border border-[var(--border)] space-y-4">
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-bold uppercase tracking-wide text-[var(--muted-foreground)]">Cor de Destaque</span>
+              <span id="accentNameLabel" class="text-xs font-semibold">Laranja iOS</span>
+            </div>
+            <div id="accentRow" class="flex flex-wrap gap-2.5"></div>
+          </div>
+
+          <div class="pt-2 border-t border-[var(--border)]">
+            <div class="flex items-center justify-between mb-1.5">
+              <span class="text-xs font-bold uppercase tracking-wide text-[var(--muted-foreground)]">Intensidade do Vidro</span>
+              <span id="glassPctLabel" class="text-xs font-bold tabular">72%</span>
+            </div>
+            <input id="glassSlider" type="range" min="15" max="100" value="72" class="vc-range" />
+          </div>
+
+          <div class="pt-2 border-t border-[var(--border)]">
+            <div class="text-xs font-bold uppercase tracking-wide text-[var(--muted-foreground)] mb-2">Formato dos Botões</div>
+            <div class="grid grid-cols-3 gap-2 text-xs font-semibold">
+              <button data-shape="circle" class="shape-opt py-2 rounded-xl border border-[var(--border)] cursor-pointer">Círculo</button>
+              <button data-shape="squircle" class="shape-opt py-2 rounded-xl border border-[var(--border)] cursor-pointer">Squircle</button>
+              <button data-shape="pill" class="shape-opt py-2 rounded-xl border border-[var(--border)] cursor-pointer">Pílula</button>
+            </div>
+          </div>
+
+          <div class="pt-2 border-t border-[var(--border)] grid grid-cols-2 gap-2 text-xs">
+            <button id="toggleSciSide" class="p-2.5 rounded-xl border border-[var(--border)] flex items-center justify-between cursor-pointer">
+              <span class="font-medium">Científica</span>
+              <span id="sciStatus" class="font-bold">OFF</span>
+            </button>
+            <button id="toggleAnimSide" class="p-2.5 rounded-xl border border-[var(--border)] flex items-center justify-between cursor-pointer">
+              <span class="font-medium">Fundo vivo</span>
+              <span id="animStatus" class="font-bold">ON</span>
+            </button>
+            <button id="toggleFormatSide" class="p-2.5 rounded-xl border border-[var(--border)] flex items-center justify-between cursor-pointer">
+              <span class="font-medium">Formato</span>
+              <span id="formatStatus" class="font-bold">BR</span>
+            </button>
+            <button id="toggleSoundSide" class="p-2.5 rounded-xl border border-[var(--border)] flex items-center justify-between cursor-pointer">
+              <span class="font-medium">Som clique</span>
+              <span id="soundStatus" class="font-bold">OFF</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="p-4 rounded-2xl bg-[var(--card)] border border-[var(--border)] space-y-2">
+          <div class="text-xs font-bold uppercase tracking-wide text-[var(--muted-foreground)]">Recursos no APK Android</div>
+          <div class="grid grid-cols-2 gap-1.5 text-xs text-[var(--muted-foreground)]">
+            <div>✓ Vidro fosco nativo (BackdropFilter)</div>
+            <div>✓ Vibração tátil & som</div>
+            <div>✓ 9 categorias no Conversor</div>
+            <div>✓ Desconto & Gorjeta</div>
+            <div>✓ Histórico com busca e fav.</div>
+            <div>✓ Memória MC/M+/M−/MR</div>
+            <div>✓ Padrão BR e Internacional</div>
+            <div>✓ Configurações salvas offline</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const THEMES = [
+      { id: 'liquid_glass', name: 'Vidro Líquido', sub: 'Cristal translúcido', dark: true, glass: true, rec: true,
+        bg: 'linear-gradient(155deg,#070C14,#0C1626 55%,#090F18)', orbs: ['#1D4ED8','#0E7490','#D97706'],
+        text: '#F8FAFC', subText: 'rgba(203,213,225,0.72)', digitBg: 'rgba(255,255,255,', fnBg: 'rgba(203,213,225,', fnText: '#F8FAFC',
+        sciBg: 'rgba(148,163,184,', sciText: '#E2E8F0', border: 'rgba(255,255,255,0.26)', sheet: 'rgba(11,19,32,0.88)',
+        accent: 'amber', blur: 20, baseA: 0.14 },
+      { id: 'ice_glass', name: 'Vidro Gelo', sub: 'Cristal claro perolado', dark: false, glass: true, rec: true,
+        bg: 'linear-gradient(155deg,#E8F1F8,#F4F7FB 55%,#E0ECF5)', orbs: ['#60A5FA','#38BDF8','#FBBF24'],
+        text: '#0F172A', subText: 'rgba(71,85,105,0.78)', digitBg: 'rgba(255,255,255,', fnBg: 'rgba(148,163,184,', fnText: '#0F172A',
+        sciBg: 'rgba(203,213,225,', sciText: '#1E293B', border: 'rgba(255,255,255,0.78)', sheet: 'rgba(248,250,252,0.90)',
+        accent: 'sapphire', blur: 22, baseA: 0.56 },
+      { id: 'ios_dark', name: 'iOS Escuro', sub: 'OLED clássico iPhone', dark: true, glass: false, rec: false,
+        bg: '#000000', orbs: ['#000','#000','#000'],
+        text: '#FFFFFF', subText: '#8E8E93', digitBg: '#333333', fnBg: '#A5A5A5', fnText: '#000000',
+        sciBg: '#1C1C1E', sciText: '#FFFFFF', border: 'rgba(255,255,255,0.08)', sheet: 'rgba(20,20,22,0.96)',
+        accent: 'amber', blur: 0, baseA: 1 },
+      { id: 'ios_light', name: 'iOS Claro', sub: 'Minimalismo de dia', dark: false, glass: false, rec: false,
+        bg: 'linear-gradient(180deg,#F2F2F7,#F9F9FB)', orbs: ['#F2F2F7','#F2F2F7','#F2F2F7'],
+        text: '#0F172A', subText: '#64748B', digitBg: '#FFFFFF', fnBg: '#D1D5DB', fnText: '#111827',
+        sciBg: '#E5E7EB', sciText: '#1F2937', border: 'rgba(0,0,0,0.08)', sheet: 'rgba(255,255,255,0.97)',
+        accent: 'amber', blur: 0, baseA: 1 },
+      { id: 'titanium', name: 'Titânio Pro', sub: 'Metálico natural', dark: true, glass: true, rec: false,
+        bg: 'linear-gradient(155deg,#121110,#1F1D1B 55%,#141312)', orbs: ['#78716C','#57534E','#B45309'],
+        text: '#FAF9F7', subText: '#A8A29E', digitBg: 'rgba(231,229,228,', fnBg: 'rgba(214,211,209,', fnText: '#FAF9F7',
+        sciBg: 'rgba(168,162,158,', sciText: '#E7E5E4', border: 'rgba(255,255,255,0.22)', sheet: 'rgba(26,25,24,0.90)',
+        accent: 'gold', blur: 16, baseA: 0.14 },
+      { id: 'emerald_aurora', name: 'Esmeralda', sub: 'Vidro jade profundo', dark: true, glass: true, rec: false,
+        bg: 'linear-gradient(155deg,#041410,#06231C 55%,#04120F)', orbs: ['#059669','#0D9488','#10B981'],
+        text: '#ECFDF5', subText: 'rgba(167,243,208,0.68)', digitBg: 'rgba(209,250,229,', fnBg: 'rgba(110,231,183,', fnText: '#ECFDF5',
+        sciBg: 'rgba(52,211,153,', sciText: '#D1FAE5', border: 'rgba(167,243,208,0.24)', sheet: 'rgba(6,31,25,0.90)',
+        accent: 'emerald', blur: 20, baseA: 0.13 },
+      { id: 'sunset_amber', name: 'Âmbar Dusk', sub: 'Vidro entardecer', dark: true, glass: true, rec: false,
+        bg: 'linear-gradient(155deg,#160B09,#28120D 55%,#14090A)', orbs: ['#EA580C','#D97706','#E11D48'],
+        text: '#FFF7ED', subText: 'rgba(254,215,170,0.68)', digitBg: 'rgba(255,237,213,', fnBg: 'rgba(253,186,116,', fnText: '#FFF7ED',
+        sciBg: 'rgba(251,146,60,', sciText: '#FFEDD5', border: 'rgba(254,215,170,0.24)', sheet: 'rgba(32,16,12,0.90)',
+        accent: 'coral', blur: 20, baseA: 0.13 },
+      { id: 'sapphire_night', name: 'Safira', sub: 'Vidro oceânico', dark: true, glass: true, rec: false,
+        bg: 'linear-gradient(155deg,#040D1E,#081A38 55%,#040B18)', orbs: ['#2563EB','#0284C7','#06B6D4'],
+        text: '#F0F9FF', subText: 'rgba(186,230,253,0.68)', digitBg: 'rgba(224,242,254,', fnBg: 'rgba(125,211,252,', fnText: '#F0F9FF',
+        sciBg: 'rgba(56,189,248,', sciText: '#E0F2FE', border: 'rgba(186,230,253,0.24)', sheet: 'rgba(8,23,48,0.90)',
+        accent: 'cyan', blur: 20, baseA: 0.14 }
+    ];
+
+    const ACCENTS = [
+      { id: 'amber', name: 'Laranja iOS', color: '#FF9F0A', light: '#FFC15E' },
+      { id: 'sapphire', name: 'Azul Safira', color: '#0A84FF', light: '#64B5FF' },
+      { id: 'emerald', name: 'Esmeralda', color: '#10B981', light: '#6EE7B7' },
+      { id: 'coral', name: 'Coral', color: '#FF5E5B', light: '#FF9997' },
+      { id: 'cyan', name: 'Ciano Gelo', color: '#06B6D4', light: '#67E8F9' },
+      { id: 'gold', name: 'Ouro', color: '#D99B26', light: '#F3CA6C' },
+      { id: 'silver', name: 'Titânio', color: '#94A3B8', light: '#CBD5E1' }
+    ];
+
+    const CATEGORIES = [
+      { id: 'currency', name: 'Moeda', note: 'Cotações de referência offline', units: [
+        { id: 'BRL', name: 'Real', sym: 'R$', k: 1 }, { id: 'USD', name: 'Dólar', sym: 'US$', k: 5.85 },
+        { id: 'EUR', name: 'Euro', sym: '€', k: 6.18 }, { id: 'GBP', name: 'Libra', sym: '£', k: 7.36 },
+        { id: 'JPY', name: 'Iene', sym: '¥', k: 0.038 }, { id: 'BTC', name: 'Bitcoin', sym: '₿', k: 560000 }
+      ]},
+      { id: 'length', name: 'Distância', units: [
+        { id: 'mm', name: 'Milímetro', sym: 'mm', k: 0.001 }, { id: 'cm', name: 'Centímetro', sym: 'cm', k: 0.01 },
+        { id: 'm', name: 'Metro', sym: 'm', k: 1 }, { id: 'km', name: 'Quilômetro', sym: 'km', k: 1000 },
+        { id: 'in', name: 'Polegada', sym: 'pol', k: 0.0254 }, { id: 'ft', name: 'Pé', sym: 'pé', k: 0.3048 },
+        { id: 'mi', name: 'Milha', sym: 'mi', k: 1609.344 }
+      ]},
+      { id: 'mass', name: 'Peso', units: [
+        { id: 'g', name: 'Grama', sym: 'g', k: 0.001 }, { id: 'kg', name: 'Quilograma', sym: 'kg', k: 1 },
+        { id: 't', name: 'Tonelada', sym: 't', k: 1000 }, { id: 'lb', name: 'Libra', sym: 'lb', k: 0.453592 }
+      ]},
+      { id: 'temp', name: 'Temp.', isTemp: true, units: [
+        { id: 'C', name: 'Celsius', sym: '°C' }, { id: 'F', name: 'Fahrenheit', sym: '°F' }, { id: 'K', name: 'Kelvin', sym: 'K' }
+      ]},
+      { id: 'data', name: 'Dados', units: [
+        { id: 'KB', name: 'KB', sym: 'KB', k: 1024 }, { id: 'MB', name: 'MB', sym: 'MB', k: 1048576 },
+        { id: 'GB', name: 'GB', sym: 'GB', k: 1073741824 }, { id: 'TB', name: 'TB', sym: 'TB', k: 1099511627776 }
+      ]},
+      { id: 'speed', name: 'Veloc.', units: [
+        { id: 'ms', name: 'm/s', sym: 'm/s', k: 1 }, { id: 'kmh', name: 'km/h', sym: 'km/h', k: 0.27777778 },
+        { id: 'mph', name: 'mph', sym: 'mph', k: 0.44704 }
+      ]},
+      { id: 'volume', name: 'Volume', units: [
+        { id: 'ml', name: 'mL', sym: 'mL', k: 0.001 }, { id: 'l', name: 'Litro', sym: 'L', k: 1 },
+        { id: 'gal', name: 'Galão', sym: 'gal', k: 3.78541 }
+      ]}
+    ];
+
+    const state = {
+      themeId: 'liquid_glass',
+      accentId: 'amber',
+      shape: 'circle',
+      format: 'br',
+      glass: 0.72,
+      anim: true,
+      sci: false,
+      second: false,
+      rad: false,
+      sound: false,
+      expr: '',
+      lastExpr: '',
+      displayRaw: '0',
+      error: '',
+      justEval: false,
+      memory: 0,
+      hasMemory: false,
+      onlyFav: false,
+      histQuery: '',
+      catIdx: 0,
+      people: 2,
+      history: [
+        { id: 's1', expr: '2.450 + 15%', result: '2.817,5', raw: '2817.5', fav: true, time: 'Hoje · 12:41' },
+        { id: 's2', expr: '1.280 ÷ 8', result: '160', raw: '160', fav: false, time: 'Hoje · 12:35' },
+        { id: 's3', expr: 'sin(30) + cos(60)', result: '1', raw: '1', fav: false, time: 'Hoje · 12:18' }
+      ]
+    };
+
+    const $ = id => document.getElementById(id);
+    const getTheme = () => THEMES.find(t => t.id === state.themeId) || THEMES[0];
+    const getAccent = () => ACCENTS.find(a => a.id === state.accentId) || ACCENTS[0];
+
+    let audioCtx = null;
+    function clickSound() {
+      if (!state.sound) return;
+      try {
+        audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+        const o = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        o.type = 'sine';
+        o.frequency.value = 680;
+        g.gain.setValueAtTime(0.035, audioCtx.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.035);
+        o.connect(g); g.connect(audioCtx.destination);
+        o.start(); o.stop(audioCtx.currentTime + 0.04);
+      } catch (_) {}
+    }
+
+    let toastTimer;
+    function showToast(msg) {
+      const t = $('toast');
+      const th = getTheme();
+      t.textContent = msg;
+      t.style.background = th.dark ? 'rgba(255,255,255,0.2)' : 'rgba(15,23,42,0.85)';
+      t.style.backdropFilter = 'blur(14px)';
+      t.style.color = '#fff';
+      t.classList.remove('opacity-0');
+      t.classList.add('opacity-100');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { t.classList.remove('opacity-100'); t.classList.add('opacity-0'); }, 1500);
+    }
+
+    // Safe expression evaluator
+    function evalExpr(expr) {
+      let s = expr.replace(/×/g, '*').replace(/÷/g, '/').replace(/−/g, '-');
+      // Balance parens
+      const open = (s.match(/\(/g) || []).length;
+      const close = (s.match(/\)/g) || []).length;
+      if (open > close) s += ')'.repeat(open - close);
+
+      // Parse recursively
+      let pos = 0;
+      const toRad = x => state.rad ? x : x * Math.PI / 180;
+      const clean = v => Math.abs(v) < 1e-12 ? 0 : v;
+      const fact = n => { if (n < 0 || n > 170 || Math.abs(n - Math.round(n)) > 1e-12) throw new Error('Fatorial inválido'); let r = 1; for (let i = 2; i <= Math.round(n); i++) r *= i; return r; };
+
+      const funcs = {
+        'asinh(': x => Math.asinh(x), 'acosh(': x => Math.acosh(x), 'atanh(': x => Math.atanh(x),
+        'asin(': x => state.rad ? Math.asin(x) : Math.asin(x) * 180 / Math.PI,
+        'acos(': x => state.rad ? Math.acos(x) : Math.acos(x) * 180 / Math.PI,
+        'atan(': x => state.rad ? Math.atan(x) : Math.atan(x) * 180 / Math.PI,
+        'sinh(': x => Math.sinh(x), 'cosh(': x => Math.cosh(x), 'tanh(': x => Math.tanh(x),
+        'sin(': x => clean(Math.sin(toRad(x))),
+        'cos(': x => clean(Math.cos(toRad(x))),
+        'tan(': x => { const c = Math.cos(toRad(x)); if (Math.abs(c) < 1e-12) throw new Error('Indefinido'); return clean(Math.sin(toRad(x))/c); },
+        'log(': x => { if (x <= 0) throw new Error('Log inválido'); return Math.log10(x); },
+        'ln(': x => { if (x <= 0) throw new Error('Ln inválido'); return Math.log(x); },
+        '√(': x => { if (x < 0) throw new Error('Raiz inválida'); return Math.sqrt(x); },
+        '∛(': x => Math.cbrt(x)
+      };
+
+      function parseAdd() {
+        let left = parseMul();
+        while (pos < s.length && (s[pos] === '+' || s[pos] === '-')) {
+          const op = s[pos++];
+          const m = s.slice(pos).match(/^([0-9]*\.?[0-9]+)%(?=$|[+\-)])/);
+          if (m) {
+            pos += m[0].length;
+            const p = parseFloat(m[1]);
+            left = op === '+' ? left + (left * p / 100) : left - (left * p / 100);
+          } else {
+            const right = parseMul();
+            left = op === '+' ? left + right : left - right;
+          }
+        }
+        return left;
+      }
+      function parseMul() {
+        let left = parseUnary();
+        while (pos < s.length && (s[pos] === '*' || s[pos] === '/')) {
+          const op = s[pos++];
+          const right = parseUnary();
+          if (op === '/') { if (right === 0) throw new Error('Divisão por zero'); left /= right; }
+          else left *= right;
+        }
+        return left;
+      }
+      function parseUnary() {
+        if (s[pos] === '+') { pos++; return parseUnary(); }
+        if (s[pos] === '-') { pos++; return -parseUnary(); }
+        return parsePow();
+      }
+      function parsePow() {
+        let base = parsePost();
+        if (s[pos] === '^') { pos++; const exp = parseUnary(); const v = Math.pow(base, exp); if (isNaN(v)) throw new Error('Erro matemático'); return v; }
+        return base;
+      }
+      function parsePost() {
+        let v = parsePrim();
+        while (pos < s.length) {
+          if (s[pos] === '%') { pos++; v /= 100; }
+          else if (s[pos] === '!') { pos++; v = fact(v); }
+          else break;
+        }
+        return v;
+      }
+      function parsePrim() {
+        if (s[pos] === '(') { pos++; const v = parseAdd(); if (s[pos] !== ')') throw new Error('Parêntese'); pos++; return v; }
+        if (s[pos] === 'π') { pos++; return Math.PI; }
+        if (s[pos] === 'e' && !/^[0-9+\-]/.test(s[pos+1]||'')) { pos++; return Math.E; }
+        for (const [k, fn] of Object.entries(funcs)) {
+          if (s.startsWith(k, pos)) {
+            pos += k.length;
+            const v = parseAdd();
+            if (s[pos] !== ')') throw new Error('Parêntese');
+            pos++;
+            return fn(v);
+          }
+        }
+        const m = s.slice(pos).match(/^(?:\d+\.?\d*|\.\d+)(?:e[+\-]?\d+)?/i);
+        if (m) { pos += m[0].length; return parseFloat(m[0]); }
+        throw new Error('Expressão inválida');
+      }
+      const res = parseAdd();
+      if (pos < s.length || !isFinite(res)) throw new Error('Erro matemático');
+      return res;
+    }
+
+    function toRaw(v) {
+      if (v === 0 || Math.abs(v) < 1e-14) return '0';
+      if (Math.abs(v) >= 1e13 || (Math.abs(v) > 0 && Math.abs(v) < 1e-9)) {
+        return v.toExponential(7).replace(/\.?0+e/, 'e');
+      }
+      return parseFloat(v.toPrecision(12)).toString();
+    }
+
+    function fmtNum(raw) {
+      const thou = state.format === 'br' ? '.' : ',';
+      const dec = state.format === 'br' ? ',' : '.';
+      if (!raw) return '0';
+      if (/e/i.test(raw)) {
+        const [m, e] = raw.toLowerCase().split('e');
+        return m.replace('.', dec) + 'e' + e;
+      }
+      const neg = raw.startsWith('-');
+      const u = neg ? raw.slice(1) : raw;
+      const [i, d] = u.split('.');
+      const iFmt = i.replace(/\B(?=(\d{3})+(?!\d))/g, thou);
+      return (neg ? '−' : '') + iFmt + (d !== undefined ? dec + d : '');
+    }
+
+    function fmtExpr(expr) {
+      if (!expr) return '0';
+      const thou = state.format === 'br' ? '.' : ',';
+      const dec = state.format === 'br' ? ',' : '.';
+      return expr.replace(/(\d+\.?\d*|\.\d+)/g, m => {
+        const [i, d] = m.split('.');
+        return (i ? i.replace(/\B(?=(\d{3})+(?!\d))/g, thou) : '0') + (d !== undefined ? dec + d : '');
+      }).replace(/-/g, '−').replace(/\+/g, ' + ').replace(/×/g, ' × ').replace(/÷/g, ' ÷ ').replace(/\s+/g, ' ').trim();
+    }
+
+    // Input Actions
+    function appendImplicitMul() {
+      const last = state.expr.slice(-1);
+      if (/[)πe!%]/.test(last)) state.expr += '×';
+    }
+    function pressDigit(d) {
+      clickSound();
+      if (state.error || state.justEval) { state.expr = ''; state.lastExpr = ''; state.error = ''; state.justEval = false; }
+      if (state.expr === '0') state.expr = d;
+      else if (/[+\-×÷^(]0$/.test(state.expr)) state.expr = state.expr.slice(0, -1) + d;
+      else { appendImplicitMul(); state.expr += d; }
+      renderDisplay();
+    }
+    function pressDot() {
+      clickSound();
+      if (state.error || state.justEval) { state.expr = '0.'; state.lastExpr = ''; state.error = ''; state.justEval = false; renderDisplay(); return; }
+      if (!state.expr) { state.expr = '0.'; renderDisplay(); return; }
+      const m = state.expr.match(/[0-9.]+$/);
+      if (m && m[0].includes('.')) return;
+      if (!m) { appendImplicitMul(); state.expr += '0.'; } else state.expr += '.';
+      renderDisplay();
+    }
+    function pressOp(op) {
+      clickSound();
+      if (state.error) { state.error = ''; state.expr = ''; renderDisplay(); return; }
+      if (state.justEval) { state.expr = state.displayRaw; state.justEval = false; }
+      if (!state.expr) { state.expr = op === '-' ? '-' : '0' + op; renderDisplay(); return; }
+      const last = state.expr.slice(-1);
+      if (/[+\-×÷^]/.test(last)) state.expr = state.expr.slice(0, -1) + op;
+      else if (last === '(' && op === '-') state.expr += '-';
+      else if (last !== '(') state.expr += op;
+      renderDisplay();
+    }
+    function pressClearOrBack() {
+      clickSound();
+      if (state.expr && !state.justEval && !state.error) {
+        const toks = ['asinh(','acosh(','atanh(','asin(','acos(','atan(','sinh(','cosh(','tanh(','sin(','cos(','tan(','log(','ln(','√(','∛('];
+        const hit = toks.find(t => state.expr.endsWith(t));
+        state.expr = hit ? state.expr.slice(0, -hit.length) : state.expr.slice(0, -1);
+      } else {
+        state.expr = ''; state.lastExpr = ''; state.displayRaw = '0'; state.error = ''; state.justEval = false;
+      }
+      renderDisplay();
+    }
+    function pressSign() {
+      clickSound();
+      if (state.error) return;
+      if (state.justEval) {
+        state.displayRaw = state.displayRaw.startsWith('-') ? state.displayRaw.slice(1) : (state.displayRaw !== '0' ? '-' + state.displayRaw : '0');
+        state.expr = state.displayRaw; state.justEval = false; renderDisplay(); return;
+      }
+      if (!state.expr) { state.expr = '-'; renderDisplay(); return; }
+      if (state.expr === '-') { state.expr = ''; renderDisplay(); return; }
+      const m = state.expr.match(/(\(-)?([0-9.]+)\)?$/);
+      if (m) {
+        const pre = state.expr.slice(0, m.index), w = m[0];
+        if (w.startsWith('(-') && w.endsWith(')')) state.expr = pre + w.slice(2, -1);
+        else if (!pre && w.startsWith('-')) state.expr = w.slice(1);
+        else if (pre === '-') state.expr = w;
+        else if (!pre) state.expr = '-' + w;
+        else state.expr = pre + '(-' + w + ')';
+      }
+      renderDisplay();
+    }
+    function pressPercent() {
+      clickSound();
+      if (state.error) return;
+      if (state.justEval) { state.expr = state.displayRaw; state.justEval = false; }
+      if (/[0-9πe)!]$/.test(state.expr)) state.expr += '%';
+      renderDisplay();
+    }
+    function pressEquals() {
+      clickSound();
+      if (!state.expr) return;
+      try {
+        const res = evalExpr(state.expr);
+        const raw = toRaw(res);
+        const formatted = fmtNum(raw);
+        const now = new Date();
+        const hh = String(now.getHours()).padStart(2,'0');
+        const mm = String(now.getMinutes()).padStart(2,'0');
+        state.history.unshift({
+          id: Date.now() + '' + Math.random(),
+          expr: fmtExpr(state.expr),
+          result: formatted,
+          raw,
+          fav: false,
+          time: `Hoje · ${hh}:${mm}`
+        });
+        state.history = state.history.slice(0, 80);
+        state.lastExpr = fmtExpr(state.expr) + ' =';
+        state.displayRaw = raw;
+        state.expr = raw;
+        state.error = '';
+        state.justEval = true;
+      } catch (e) {
+        state.error = e.message || 'Erro';
+        state.lastExpr = fmtExpr(state.expr);
+        state.justEval = true;
+      }
+      renderDisplay();
+      renderHistory();
+      renderStdKeypad();
+    }
+    function pressSci(fn) {
+      clickSound();
+      if (state.error) { state.error = ''; state.expr = ''; }
+      if (fn === '2nd') { state.second = !state.second; renderSciKeypad(); return; }
+      if (fn === 'rad') { state.rad = !state.rad; renderSciKeypad(); renderDisplay(); return; }
+      if (fn === 'MC') { state.memory = 0; state.hasMemory = false; showToast('Memória limpa'); renderDisplay(); return; }
+      if (fn === 'M+' || fn === 'M-') {
+        let val = 0; try { val = state.justEval ? parseFloat(state.displayRaw) : (state.expr ? evalExpr(state.expr) : 0); } catch (_) {}
+        state.memory += fn === 'M+' ? val : -val; state.hasMemory = true; showToast(fn === 'M+' ? 'Somado à memória' : 'Subtraído da memória'); renderDisplay(); return;
+      }
+      if (fn === 'MR') {
+        if (!state.hasMemory) return;
+        const r = toRaw(state.memory);
+        if (state.justEval) { state.expr = r; state.justEval = false; } else { appendImplicitMul(); state.expr += r; }
+        renderDisplay(); return;
+      }
+      if (fn === '(') { if (state.justEval) { state.expr = ''; state.justEval = false; } appendImplicitMul(); state.expr += '('; }
+      else if (fn === ')') { const o = (state.expr.match(/\(/g)||[]).length, c = (state.expr.match(/\)/g)||[]).length; if (o > c) state.expr += ')'; }
+      else if (fn === 'π' || fn === 'e') { if (state.justEval) { state.expr = ''; state.justEval = false; } appendImplicitMul(); state.expr += fn; }
+      else if (fn === 'Rand') { const r = Math.random().toFixed(5); if (state.justEval) { state.expr = r; state.justEval = false; } else { appendImplicitMul(); state.expr += r; } }
+      else if (fn === '1/x') { if (state.justEval) { state.expr = `1÷(${state.displayRaw})`; state.justEval = false; } else state.expr = state.expr ? `1÷(${state.expr})` : '1÷('; }
+      else if (fn === 'x2') { if (state.justEval) { state.expr = state.displayRaw; state.justEval = false; } if (/[0-9.)πe!%]$/.test(state.expr)) state.expr += '^2'; }
+      else if (fn === 'x3') { if (state.justEval) { state.expr = state.displayRaw; state.justEval = false; } if (/[0-9.)πe!%]$/.test(state.expr)) state.expr += '^3'; }
+      else if (fn === 'xy') { pressOp('^'); return; }
+      else if (fn === '!') { if (state.justEval) { state.expr = state.displayRaw; state.justEval = false; } if (/[0-9.)πe]$/.test(state.expr)) state.expr += '!'; }
+      else if (fn === 'EE') { if (state.justEval) { state.expr = state.displayRaw; state.justEval = false; } state.expr = state.expr ? state.expr + '×10^(' : '1×10^('; }
+      else {
+        // function call like sin(
+        if (state.justEval) { state.expr = `${fn}${state.displayRaw})`; state.justEval = false; }
+        else { appendImplicitMul(); state.expr += fn; }
+      }
+      renderDisplay();
+    }
+
+    function buttonRadius(h) {
+      if (state.shape === 'circle') return `${h/2}px`;
+      if (state.shape === 'squircle') return `${Math.round(h*0.3)}px`;
+      return `${Math.round(h*0.42)}px`;
+    }
+
+    function styleButton(btn, role, active = false, h = 64) {
+      const th = getTheme();
+      const ac = getAccent();
+      const g = state.glass;
+      btn.style.borderRadius = buttonRadius(h);
+      btn.style.height = `${h}px`;
+
+      if (role === 'op' || role === 'eq') {
+        if (active && role === 'op') {
+          btn.style.background = '#FFFFFF';
+          btn.style.color = ac.color;
+          btn.style.borderColor = ac.color;
+          btn.style.boxShadow = `0 6px 18px ${ac.color}66`;
+          btn.style.backdropFilter = '';
+        } else if (th.glass) {
+          btn.style.background = `linear-gradient(145deg, ${ac.light}${Math.round((0.72+g*0.2)*255).toString(16).padStart(2,'0')}, ${ac.color}${Math.round((0.58+g*0.22)*255).toString(16).padStart(2,'0')})`;
+          btn.style.color = '#FFFFFF';
+          btn.style.borderColor = 'rgba(255,255,255,0.42)';
+          btn.style.boxShadow = `0 6px 16px ${ac.color}48`;
+          btn.style.backdropFilter = `blur(${Math.round(th.blur * (0.45 + g * 0.7))}px)`;
+        } else {
+          btn.style.background = ac.color;
+          btn.style.color = '#FFFFFF';
+          btn.style.borderColor = 'transparent';
+          btn.style.boxShadow = 'none';
+          btn.style.backdropFilter = '';
+        }
+      } else if (role === 'fn') {
+        if (th.glass) {
+          const a = Math.min(0.82, th.baseA + 0.08 + g * 0.12);
+          btn.style.background = `linear-gradient(145deg, ${th.fnBg}${(a+0.08).toFixed(2)}), ${th.fnBg}${a.toFixed(2)}))`;
+          btn.style.color = th.fnText;
+          btn.style.borderColor = th.border;
+          btn.style.backdropFilter = `blur(${Math.round(th.blur * (0.45 + g * 0.7))}px)`;
+          btn.style.boxShadow = th.dark ? 'inset 0 1px 0 rgba(255,255,255,0.22)' : '0 4px 12px rgba(15,23,42,0.06)';
+        } else {
+          btn.style.background = th.fnBg;
+          btn.style.color = th.fnText;
+          btn.style.borderColor = 'transparent';
+          btn.style.backdropFilter = '';
+          btn.style.boxShadow = '';
+        }
+      } else if (role === 'sci') {
+        if (th.glass) {
+          const a = Math.min(0.68, th.baseA * 0.78 + g * 0.08);
+          btn.style.background = active ? `${ac.color}38` : `linear-gradient(145deg, ${th.sciBg}${(a+0.06).toFixed(2)}), ${th.sciBg}${a.toFixed(2)}))`;
+          btn.style.color = active ? ac.light : th.sciText;
+          btn.style.borderColor = active ? ac.color : th.border;
+          btn.style.backdropFilter = `blur(${Math.round(th.blur * 0.55)}px)`;
+        } else {
+          btn.style.background = active ? `${ac.color}33` : th.sciBg;
+          btn.style.color = active ? ac.color : th.sciText;
+          btn.style.borderColor = active ? ac.color : th.border;
+          btn.style.backdropFilter = '';
+        }
+      } else {
+        // digit
+        if (th.glass) {
+          const a = Math.min(0.76, th.baseA * 0.8 + g * 0.1);
+          btn.style.background = `linear-gradient(145deg, ${th.digitBg}${(a+0.09).toFixed(2)}), ${th.digitBg}${a.toFixed(2)}))`;
+          btn.style.color = th.text;
+          btn.style.borderColor = th.border;
+          btn.style.backdropFilter = `blur(${Math.round(th.blur * (0.45 + g * 0.7))}px)`;
+          btn.style.boxShadow = th.dark ? 'inset 0 1px 0 rgba(255,255,255,0.2)' : '0 4px 12px rgba(15,23,42,0.06)';
+        } else {
+          btn.style.background = th.digitBg;
+          btn.style.color = th.text;
+          btn.style.borderColor = th.dark ? 'transparent' : 'rgba(0,0,0,0.06)';
+          btn.style.backdropFilter = '';
+          btn.style.boxShadow = th.dark ? 'none' : '0 2px 6px rgba(0,0,0,0.06)';
+        }
+      }
+    }
+
+    function renderStdKeypad() {
+      const grid = $('stdGrid');
+      grid.innerHTML = '';
+      const h = state.sci ? 50 : 66;
+      const activeOp = (!state.justEval && /[+\-×÷]$/.test(state.expr)) ? state.expr.slice(-1) : null;
+      const decLabel = state.format === 'br' ? ',' : '.';
+      const clrLabel = (state.expr && !state.justEval && !state.error) ? '⌫' : 'AC';
+
+      const keys = [
+        { l: clrLabel, role: 'fn', fn: pressClearOrBack, fs: 21 },
+        { l: '⁺/₋', role: 'fn', fn: pressSign, fs: 21 },
+        { l: '%', role: 'fn', fn: pressPercent, fs: 22 },
+        { l: '÷', role: 'op', op: '÷', fn: () => pressOp('÷'), fs: 28 },
+        { l: '7', role: 'd', fn: () => pressDigit('7') },
+        { l: '8', role: 'd', fn: () => pressDigit('8') },
+        { l: '9', role: 'd', fn: () => pressDigit('9') },
+        { l: '×', role: 'op', op: '×', fn: () => pressOp('×'), fs: 28 },
+        { l: '4', role: 'd', fn: () => pressDigit('4') },
+        { l: '5', role: 'd', fn: () => pressDigit('5') },
+        { l: '6', role: 'd', fn: () => pressDigit('6') },
+        { l: '−', role: 'op', op: '-', fn: () => pressOp('-'), fs: 28 },
+        { l: '1', role: 'd', fn: () => pressDigit('1') },
+        { l: '2', role: 'd', fn: () => pressDigit('2') },
+        { l: '3', role: 'd', fn: () => pressDigit('3') },
+        { l: '+', role: 'op', op: '+', fn: () => pressOp('+'), fs: 28 },
+        { l: '0', role: 'd', fn: () => pressDigit('0'), wide: true },
+        { l: decLabel, role: 'd', fn: pressDot },
+        { l: '=', role: 'eq', fn: pressEquals, fs: 28 }
+      ];
+
+      keys.forEach(k => {
+        const btn = document.createElement('button');
+        btn.className = 'calc-btn' + (k.wide ? ' col-span-2 zero-btn' : '');
+        btn.textContent = k.l;
+        btn.style.fontSize = `${k.fs || (state.sci ? 22 : 26)}px`;
+        btn.style.fontWeight = (k.role === 'op' || k.role === 'eq' || k.role === 'fn') ? '500' : '400';
+        styleButton(btn, k.role, k.op && activeOp === k.op, h);
+        btn.addEventListener('click', () => { k.fn(); renderStdKeypad(); });
+        grid.appendChild(btn);
+      });
+    }
+
+    function renderSciKeypad() {
+      const panel = $('sciPanel');
+      panel.classList.toggle('hidden', !state.sci);
+      if (!state.sci) return;
+      const grid = $('sciGrid');
+      grid.innerHTML = '';
+      const s2 = state.second;
+      const keys = [
+        { l: '2ⁿᵈ', id: '2nd', active: s2 }, { l: '(', id: '(' }, { l: ')', id: ')' },
+        { l: 'MC', id: 'MC' }, { l: 'M+', id: 'M+' }, { l: 'M−', id: 'M-' },
+        { l: state.rad ? 'Rad' : 'Deg', id: 'rad', active: state.rad },
+        { l: s2 ? 'sin⁻¹' : 'sin', id: s2 ? 'asin(' : 'sin(' },
+        { l: s2 ? 'cos⁻¹' : 'cos', id: s2 ? 'acos(' : 'cos(' },
+        { l: s2 ? 'tan⁻¹' : 'tan', id: s2 ? 'atan(' : 'tan(' },
+        { l: 'ln', id: 'ln(' }, { l: 'log₁₀', id: 'log(' },
+        { l: 'MR', id: 'MR', active: state.hasMemory },
+        { l: s2 ? 'sinh' : 'x²', id: s2 ? 'sinh(' : 'x2' },
+        { l: s2 ? 'cosh' : 'x³', id: s2 ? 'cosh(' : 'x3' },
+        { l: s2 ? 'tanh' : 'xʸ', id: s2 ? 'tanh(' : 'xy' },
+        { l: s2 ? 'eˣ' : '√x', id: s2 ? 'e^(' : '√(' },
+        { l: s2 ? '10ˣ' : '∛x', id: s2 ? '10^(' : '∛(' },
+        { l: '1/x', id: '1/x' }, { l: 'x!', id: '!' }, { l: 'π', id: 'π' },
+        { l: 'e', id: 'e' }, { l: 'EE', id: 'EE' }, { l: 'Rand', id: 'Rand' }
+      ];
+      keys.forEach(k => {
+        const btn = document.createElement('button');
+        btn.className = 'calc-btn text-[11.5px] font-medium';
+        btn.textContent = k.l;
+        styleButton(btn, 'sci', !!k.active, 34);
+        btn.addEventListener('click', () => pressSci(k.id));
+        grid.appendChild(btn);
+      });
+    }
+
+    function renderDisplay() {
+      const th = getTheme();
+      const ac = getAccent();
+      const text = state.error ? state.error : (state.justEval ? fmtNum(state.displayRaw) : (state.expr ? fmtExpr(state.expr) : '0'));
+      const main = $('mainDisplay');
+      main.textContent = text;
+      main.style.color = state.error ? '#FF6B6B' : th.text;
+
+      // Dynamic sizing like iPhone
+      const base = state.sci ? 44 : 64;
+      const len = text.length;
+      const scaled = len <= 7 ? base : Math.max(24, Math.round(base * (7.2 / len)));
+      main.style.fontSize = `${state.error ? 28 : scaled}px`;
+
+      $('exprHistoryLine').textContent = state.justEval ? state.lastExpr : '';
+      $('exprHistoryLine').style.color = th.subText;
+
+      let prev = '';
+      if (!state.error && !state.justEval && state.expr) {
+        let cand = state.expr;
+        while (cand && /[+\-×÷^(]/.test(cand.slice(-1))) cand = cand.slice(0, -1);
+        if (cand) {
+          try {
+            const p = fmtNum(toRaw(evalExpr(cand)));
+            if (p !== text) prev = '= ' + p;
+          } catch (_) {}
+        }
+      }
+      $('livePreview').textContent = prev;
+      $('livePreview').style.color = ac.color;
+
+      $('angleBadge').classList.toggle('hidden', !state.sci);
+      $('angleBadge').textContent = state.rad ? 'RAD' : 'DEG';
+      $('angleBadge').style.color = ac.color;
+
+      $('memBadge').classList.toggle('hidden', !state.hasMemory);
+      $('histDot').style.display = state.history.length ? 'inline-block' : 'none';
+      $('histDot').style.background = ac.color;
+    }
+
+    function applyTheme() {
+      const th = getTheme();
+      const ac = getAccent();
+      document.documentElement.style.setProperty('--vc-accent', ac.color);
+
+      const screen = $('phoneScreen');
+      screen.style.background = th.bg;
+      screen.style.color = th.text;
+      $('statusBar').style.color = th.text;
+      $('homeIndicator').style.background = th.text;
+
+      const orbC = $('orbContainer');
+      orbC.style.display = th.glass ? 'block' : 'none';
+      orbC.classList.toggle('orb-anim', state.anim && th.glass);
+      const orbAlpha = th.dark ? (0.28 + state.glass * 0.34) : (0.24 + state.glass * 0.28);
+      $('orb1').style.background = th.orbs[0]; $('orb1').style.opacity = orbAlpha;
+      $('orb2').style.background = th.orbs[1]; $('orb2').style.opacity = orbAlpha * 0.9;
+      $('orb3').style.background = th.orbs[2]; $('orb3').style.opacity = orbAlpha * 0.78;
+      $('orb4').style.background = ac.color; $('orb4').style.opacity = orbAlpha * 0.55;
+
+      // Top pills
+      document.querySelectorAll('.glass-pill').forEach(p => {
+        const isSciOn = p.id === 'btnSciToggle' && state.sci;
+        p.style.background = isSciOn ? ac.color : (th.glass ? (th.dark ? 'rgba(255,255,255,0.12)' : 'rgba(255,255,255,0.68)') : (th.dark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.06)'));
+        p.style.color = isSciOn ? '#fff' : th.text;
+        p.style.borderColor = isSciOn ? ac.color : th.border;
+        p.style.backdropFilter = th.glass ? `blur(${Math.round(th.blur * 0.65)}px)` : '';
+      });
+      $('themePillLabel').textContent = th.glass ? 'Vidro' : 'Tema';
+
+      // Sheets
+      document.querySelectorAll('.app-sheet').forEach(sh => {
+        sh.style.background = th.sheet;
+        sh.style.color = th.text;
+        sh.style.borderTop = `1px solid ${th.border}`;
+        sh.style.backdropFilter = 'blur(26px)';
+      });
+      $('btnSwapUnits').style.background = ac.color;
+      $('btnUseConv').style.background = ac.color;
+      $('btnUseTip').style.background = ac.color;
+      $('convOutCard').style.borderColor = ac.color + '88';
+      $('tipSummaryBox').style.background = ac.color + '20';
+      $('tipSummaryBox').style.borderColor = ac.color + '70';
+      $('fromUnit').style.color = ac.color;
+      $('toUnit').style.color = ac.color;
+
+      renderDisplay();
+      renderSciKeypad();
+      renderStdKeypad();
+      renderThemeCards();
+      renderAccents();
+      renderSideControls();
+      renderConverter();
+      renderTip();
+    }
+
+    function renderThemeCards() {
+      const renderInto = (el, compact) => {
+        el.innerHTML = '';
+        THEMES.forEach(t => {
+          const sel = t.id === state.themeId;
+          const tac = (ACCENTS.find(a => a.id === t.accent) || ACCENTS[0]).color;
+          const card = document.createElement('button');
+          card.className = `text-left rounded-2xl p-2.5 border transition cursor-pointer relative overflow-hidden ${compact ? 'min-h-[78px]' : 'min-h-[82px]'}`;
+          card.style.background = t.bg;
+          card.style.borderColor = sel ? getAccent().color : t.border;
+          card.style.borderWidth = sel ? '2px' : '1px';
+          card.style.boxShadow = sel ? `0 6px 18px ${getAccent().color}38` : 'none';
+          card.innerHTML = `
+            ${t.glass ? `<div style="position:absolute;right:-14px;top:-14px;width:54px;height:54px;border-radius:50%;background:${t.orbs[0]};filter:blur(18px);opacity:0.75;"></div>` : ''}
+            <div class="relative z-10 flex items-center gap-1 mb-2">
+              <span class="w-2.5 h-2.5 rounded-full" style="background:${t.glass ? (t.dark ? 'rgba(255,255,255,0.35)' : 'rgba(255,255,255,0.85)') : t.digitBg};border:1px solid ${t.border};"></span>
+              <span class="w-2.5 h-2.5 rounded-full" style="background:${t.glass ? 'rgba(203,213,225,0.4)' : t.fnBg};"></span>
+              <span class="w-2.5 h-2.5 rounded-full" style="background:${tac};"></span>
+              ${sel ? `<span class="ml-auto text-[10px] font-bold" style="color:${getAccent().color};">✓</span>` : ''}
+            </div>
+            <div class="relative z-10">
+              ${t.rec ? `<span class="inline-block text-[8.5px] font-bold tracking-wider px-1.5 py-0.5 rounded mb-0.5" style="background:${tac}33;color:${t.dark ? '#fff' : t.text};border:1px solid ${tac}66;">RECOMENDADO</span>` : ''}
+              <div class="text-xs font-bold leading-tight" style="color:${t.text};">${t.name}</div>
+              <div class="text-[10px] leading-tight truncate" style="color:${t.subText};">${t.sub}</div>
+            </div>`;
+          card.addEventListener('click', () => {
+            state.themeId = t.id;
+            state.accentId = t.accent;
+            applyTheme();
+          });
+          el.appendChild(card);
+        });
+      };
+      renderInto($('sideThemeGrid'), false);
+      renderInto($('phoneThemeGrid'), true);
+    }
+
+    function renderAccents() {
+      const row = $('accentRow');
+      row.innerHTML = '';
+      ACCENTS.forEach(a => {
+        const sel = a.id === state.accentId;
+        const b = document.createElement('button');
+        b.className = 'w-8 h-8 rounded-full transition cursor-pointer flex items-center justify-center text-white text-xs font-bold';
+        b.style.background = `linear-gradient(135deg, ${a.light}, ${a.color})`;
+        b.style.border = sel ? '2.5px solid var(--foreground)' : '1px solid rgba(255,255,255,0.25)';
+        b.style.boxShadow = sel ? `0 0 12px ${a.color}99` : 'none';
+        b.title = a.name;
+        if (sel) b.textContent = '✓';
+        b.addEventListener('click', () => { state.accentId = a.id; applyTheme(); });
+        row.appendChild(b);
+      });
+      $('accentNameLabel').textContent = getAccent().name;
+    }
+
+    function renderSideControls() {
+      const ac = getAccent().color;
+      $('glassSlider').value = Math.round(state.glass * 100);
+      $('glassPctLabel').textContent = `${Math.round(state.glass * 100)}%`;
+      document.querySelectorAll('.shape-opt').forEach(b => {
+        const sel = b.dataset.shape === state.shape;
+        b.style.background = sel ? `${ac}22` : 'transparent';
+        b.style.borderColor = sel ? ac : 'var(--border)';
+        b.style.color = sel ? ac : 'var(--foreground)';
+      });
+      $('sciStatus').textContent = state.sci ? 'ON' : 'OFF';
+      $('sciStatus').style.color = state.sci ? ac : 'var(--muted-foreground)';
+      $('animStatus').textContent = state.anim ? 'ON' : 'OFF';
+      $('animStatus').style.color = state.anim ? ac : 'var(--muted-foreground)';
+      $('formatStatus').textContent = state.format.toUpperCase();
+      $('formatStatus').style.color = ac;
+      $('soundStatus').textContent = state.sound ? 'ON' : 'OFF';
+      $('soundStatus').style.color = state.sound ? ac : 'var(--muted-foreground)';
+    }
+
+    // Sheets
+    function openSheet(id) {
+      closeSheets();
+      $('sheetBackdrop').classList.add('open');
+      $(id).classList.add('open');
+      if (id === 'historySheet') renderHistory();
+      if (id === 'converterSheet') { renderConverter(); renderTip(); }
+    }
+    function closeSheets() {
+      $('sheetBackdrop').classList.remove('open');
+      document.querySelectorAll('.app-sheet').forEach(s => s.classList.remove('open'));
+    }
+
+    // History
+    function renderHistory() {
+      const list = $('histList');
+      list.innerHTML = '';
+      $('histCountText').textContent = `${state.history.length} cálculo(s)`;
+      $('btnFavFilter').style.borderColor = state.onlyFav ? getAccent().color : 'rgba(255,255,255,0.15)';
+      $('btnFavFilter').style.color = state.onlyFav ? getAccent().color : 'inherit';
+
+      const items = state.history.filter(h => {
+        if (state.onlyFav && !h.fav) return false;
+        if (state.histQuery && !(h.expr + h.result).toLowerCase().includes(state.histQuery.toLowerCase())) return false;
+        return true;
+      });
+      if (!items.length) {
+        list.innerHTML = `<div class="text-center py-10 text-xs opacity-55">Nenhum cálculo encontrado</div>`;
+        return;
+      }
+      items.forEach(item => {
+        const card = document.createElement('div');
+        card.className = 'p-3 rounded-2xl border border-white/15 bg-white/5 space-y-1';
+        card.innerHTML = `
+          <div class="flex items-center justify-between text-[10px] opacity-65">
+            <span>${item.time}</span>
+            <div class="flex items-center gap-2.5 text-sm">
+              <button class="fav-btn cursor-pointer" style="color:${item.fav ? getAccent().color : 'inherit'};">${item.fav ? '★' : '☆'}</button>
+              <button class="del-btn cursor-pointer opacity-75 hover:opacity-100">×</button>
+            </div>
+          </div>
+          <div class="expr-tap text-right text-xs opacity-70 cursor-pointer">${item.expr}</div>
+          <div class="res-tap text-right text-xl font-semibold tabular cursor-pointer">= ${item.result}</div>`;
+        card.querySelector('.fav-btn').addEventListener('click', () => { item.fav = !item.fav; renderHistory(); });
+        card.querySelector('.del-btn').addEventListener('click', () => { state.history = state.history.filter(x => x.id !== item.id); renderHistory(); renderDisplay(); });
+        card.querySelector('.res-tap').addEventListener('click', () => { state.expr = item.raw; state.displayRaw = item.raw; state.justEval = false; closeSheets(); renderDisplay(); renderStdKeypad(); });
+        card.querySelector('.expr-tap').addEventListener('click', () => { state.expr = item.raw; state.justEval = false; closeSheets(); renderDisplay(); });
+        list.appendChild(card);
+      });
+    }
+
+    // Converter
+    function renderConverter() {
+      const cat = CATEGORIES[state.catIdx];
+      const pills = $('catPills');
+      pills.innerHTML = '';
+      CATEGORIES.forEach((c, idx) => {
+        const p = document.createElement('button');
+        const sel = idx === state.catIdx;
+        p.className = 'text-xs font-semibold px-3 py-1.5 rounded-full whitespace-nowrap border cursor-pointer';
+        p.style.background = sel ? getAccent().color + '33' : 'rgba(255,255,255,0.06)';
+        p.style.borderColor = sel ? getAccent().color : 'rgba(255,255,255,0.14)';
+        p.style.color = sel ? getAccent().color : 'inherit';
+        p.textContent = c.name;
+        p.addEventListener('click', () => {
+          state.catIdx = idx;
+          populateUnitSelects();
+          renderConverter();
+        });
+        pills.appendChild(p);
+      });
+      if ($('fromUnit').dataset.cat !== cat.id) populateUnitSelects();
+      updateConvOutput();
+      $('convNote').textContent = cat.note || '';
+    }
+    function populateUnitSelects() {
+      const cat = CATEGORIES[state.catIdx];
+      const f = $('fromUnit'), t = $('toUnit');
+      f.innerHTML = ''; t.innerHTML = '';
+      cat.units.forEach((u, i) => {
+        f.innerHTML += `<option value="${i}" style="color:#000">${u.name} (${u.sym})</option>`;
+        t.innerHTML += `<option value="${i}" style="color:#000">${u.name} (${u.sym})</option>`;
+      });
+      f.value = cat.id === 'currency' ? '1' : '0';
+      t.value = cat.id === 'currency' ? '0' : String(Math.min(2, cat.units.length - 1));
+      f.dataset.cat = cat.id;
+    }
+    function updateConvOutput() {
+      const cat = CATEGORIES[state.catIdx];
+      const fu = cat.units[Number($('fromUnit').value) || 0];
+      const tu = cat.units[Number($('toUnit').value) || 0];
+      const val = parseFloat($('convInput').value) || 0;
+      let out = val;
+      if (cat.isTemp) {
+        const c = fu.id === 'C' ? val : (fu.id === 'F' ? (val - 32) * 5/9 : val - 273.15);
+        out = tu.id === 'C' ? c : (tu.id === 'F' ? c * 9/5 + 32 : c + 273.15);
+      } else {
+        out = (val * fu.k) / tu.k;
+      }
+      const raw = toRaw(out);
+      $('convOutput').textContent = `${fmtNum(raw)} ${tu.sym}`;
+      $('convOutput').dataset.raw = raw;
+    }
+    function renderTip() {
+      const base = parseFloat($('billInput').value) || 0;
+      const d = Number($('discRange').value), t = Number($('tipRange').value);
+      const discVal = base * d / 100;
+      const after = base - discVal;
+      const tipVal = after * t / 100;
+      const total = after + tipVal;
+      const per = total / state.people;
+      const money = v => 'R$ ' + fmtNum(v.toFixed(2));
+      $('discLabel').textContent = `${d}%`;
+      $('tipLabel').textContent = `${t}%`;
+      $('peopleCount').textContent = state.people;
+      $('sumDisc').textContent = `− ${money(discVal)}`;
+      $('sumTip').textContent = `+ ${money(tipVal)}`;
+      $('sumTotal').textContent = money(total);
+      $('sumPerson').textContent = money(per);
+      $('btnUseTip').dataset.raw = per.toFixed(2);
+    }
+
+    // Wire events
+    $('btnHistory').addEventListener('click', () => openSheet('historySheet'));
+    $('btnConverter').addEventListener('click', () => openSheet('converterSheet'));
+    $('btnThemes').addEventListener('click', () => openSheet('themeSheet'));
+    $('btnSciToggle').addEventListener('click', () => { state.sci = !state.sci; applyTheme(); });
+    $('memBadge').addEventListener('click', () => pressSci('MR'));
+    $('sheetBackdrop').addEventListener('click', closeSheets);
+    document.querySelectorAll('[data-close-sheet]').forEach(b => b.addEventListener('click', closeSheets));
+
+    $('displayArea').addEventListener('click', () => {
+      const txt = $('mainDisplay').textContent;
+      navigator.clipboard?.writeText(txt).catch(() => {});
+      showToast(`Copiado: ${txt}`);
+    });
+
+    $('btnClearHist').addEventListener('click', () => { state.history = []; renderHistory(); renderDisplay(); showToast('Histórico limpo'); });
+    $('histSearch').addEventListener('input', e => { state.histQuery = e.target.value; renderHistory(); });
+    $('btnFavFilter').addEventListener('click', () => { state.onlyFav = !state.onlyFav; renderHistory(); });
+
+    $('tabConv').addEventListener('click', () => {
+      $('tabConv').style.background = getAccent().color; $('tabConv').style.color = '#fff';
+      $('tabTip').style.background = 'transparent'; $('tabTip').style.color = 'inherit';
+      $('convBody').classList.remove('hidden'); $('tipBody').classList.add('hidden');
+    });
+    $('tabTip').addEventListener('click', () => {
+      $('tabTip').style.background = getAccent().color; $('tabTip').style.color = '#fff';
+      $('tabConv').style.background = 'transparent'; $('tabConv').style.color = 'inherit';
+      $('tipBody').classList.remove('hidden'); $('convBody').classList.add('hidden');
+      renderTip();
+    });
+    $('convInput').addEventListener('input', updateConvOutput);
+    $('fromUnit').addEventListener('change', updateConvOutput);
+    $('toUnit').addEventListener('change', updateConvOutput);
+    $('btnSwapUnits').addEventListener('click', () => {
+      const tmp = $('fromUnit').value; $('fromUnit').value = $('toUnit').value; $('toUnit').value = tmp; updateConvOutput();
+    });
+    $('btnUseConv').addEventListener('click', () => {
+      const r = $('convOutput').dataset.raw || '0'; state.expr = r; state.displayRaw = r; state.justEval = false; closeSheets(); renderDisplay(); showToast('Valor aplicado');
+    });
+    $('billInput').addEventListener('input', renderTip);
+    $('discRange').addEventListener('input', renderTip);
+    $('tipRange').addEventListener('input', renderTip);
+    $('btnPeopleMinus').addEventListener('click', () => { state.people = Math.max(1, state.people - 1); renderTip(); });
+    $('btnPeoplePlus').addEventListener('click', () => { state.people = Math.min(30, state.people + 1); renderTip(); });
+    $('btnUseTip').addEventListener('click', () => {
+      const r = $('btnUseTip').dataset.raw || '0'; state.expr = r; state.displayRaw = r; state.justEval = false; closeSheets(); renderDisplay(); showToast('Valor aplicado');
+    });
+
+    // Side customizers
+    $('glassSlider').addEventListener('input', e => { state.glass = Number(e.target.value) / 100; applyTheme(); });
+    document.querySelectorAll('.shape-opt').forEach(b => b.addEventListener('click', () => { state.shape = b.dataset.shape; applyTheme(); }));
+    $('toggleSciSide').addEventListener('click', () => { state.sci = !state.sci; applyTheme(); });
+    $('toggleAnimSide').addEventListener('click', () => { state.anim = !state.anim; applyTheme(); });
+    $('toggleFormatSide').addEventListener('click', () => { state.format = state.format === 'br' ? 'us' : 'br'; applyTheme(); });
+    $('toggleSoundSide').addEventListener('click', () => { state.sound = !state.sound; applyTheme(); });
+
+    // Physical keyboard support
+    window.addEventListener('keydown', e => {
+      if (['INPUT','SELECT','TEXTAREA'].includes(document.activeElement?.tagName)) return;
+      if (/^[0-9]$/.test(e.key)) { pressDigit(e.key); renderStdKeypad(); }
+      else if (e.key === '.' || e.key === ',') { pressDot(); renderStdKeypad(); }
+      else if (e.key === '+') { pressOp('+'); renderStdKeypad(); }
+      else if (e.key === '-') { pressOp('-'); renderStdKeypad(); }
+      else if (e.key === '*') { pressOp('×'); renderStdKeypad(); }
+      else if (e.key === '/') { e.preventDefault(); pressOp('÷'); renderStdKeypad(); }
+      else if (e.key === '%') { pressPercent(); renderStdKeypad(); }
+      else if (e.key === 'Enter' || e.key === '=') { e.preventDefault(); pressEquals(); }
+      else if (e.key === 'Backspace') { pressClearOrBack(); renderStdKeypad(); }
+      else if (e.key === 'Escape') { state.expr = ''; state.error = ''; state.justEval = false; closeSheets(); renderDisplay(); renderStdKeypad(); }
+      else if (e.key === '(' || e.key === ')') { pressSci(e.key); }
+    });
+
+    // Live clock
+    function tickClock() {
+      const n = new Date();
+      $('statusTime').textContent = `${String(n.getHours()).padStart(2,'0')}:${String(n.getMinutes()).padStart(2,'0')}`;
+    }
+    tickClock(); setInterval(tickClock, 30000);
+
+    // Default tab styling
+    $('tabConv').style.background = getAccent().color;
+    $('tabConv').style.color = '#fff';
+    populateUnitSelects();
+    applyTheme();
+  </script>
+</body>
+</html>

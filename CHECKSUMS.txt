@@ -1,0 +1,21 @@
+VidroCalc Pro v1.0.0 — Official Checksums
+==========================================
+File:    VidroCalcPro.apk
+Size:    49091529 bytes (49.1 MB)
+Package: com.vidrocalc.vidro_calc (versionCode=1, versionName=1.0.0)
+ABIs:    arm64-v8a, armeabi-v7a, x86_64
+MinSDK:  24 (Android 7.0)
+Target:  36 (Android 16)
+
+SHA-256: ce02750ac7fb68ed3f14b160990a94746e37f4fd6312c52162aa7c37842572db
+SHA-1:   1064bbf2be4a5420d5ba06999a4427f3d5b7c01d
+MD5:     3c2d95e699c995a29d89cf6d2baf9fc4
+
+Permissions (aapt dump permissions):
+- com.vidrocalc.vidro_calc.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION (AndroidX internal only; NO INTERNET or sensitive permissions)
+
+Signer Certificate (Android Debug key for sideloading/testing):
+- SHA-256: 08848713df09a47a5bfcaa372e1d4bef0ddccaddaa706c1bd8b10a434f2ea9f7
+
+VirusTotal lookup URL:
+https://www.virustotal.com/gui/file/ce02750ac7fb68ed3f14b160990a94746e37f4fd6312c52162aa7c37842572db
